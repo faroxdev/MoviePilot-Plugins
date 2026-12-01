@@ -16,5 +16,47 @@
       "v1.0.0": "首个版本：通过 MP 统一接口监控下载器新完成任务，仅尝试 115 秒传，成功后删除种子和数据，失败保留并集成 MP 日志、通知与历史记录。"
     },
     "v3": false
+  },
+  "AWEmbyPush": {
+    "name": "AWEmbyPush",
+    "description": "基于 AWdress 的 MoviePilot 移植版，支持入库通知及 novaemby 父剧 TMDB ID 解析。",
+    "version": "1.5.6",
+    "v2": true,
+    "icon": "https://raw.githubusercontent.com/AWdress/MoviePilot-Plugins/main/plugins/awembypush/logo.png",
+    "author": "AWdress",
+    "labels": "通知,Emby,Webhook",
+    "level": 1,
+    "history": {
+      "v1.5.6": "修复单集 TMDB ID 被用作整剧 ID，支持查询父剧和解析剧名目录",
+      "v1.5.5": "新增「微信免代理」开关，企业微信请求默认不走全局代理，解决代理 IP 不在白名单导致收不到消息的问题",
+      "v1.5.4": "TG 消息主标题与片名之间增加空行；Bark body 过滤非 http 链接（自定义协议链接不在正文展示，仍作为点击跳转目标）",
+      "v1.5.3": "Bark body 末尾新增带名称链接（⭯️ 立即观看 / ℹ️ 了解更多）；Bark subtitle 修复季集信息与 body 重复；TG 自定义模板修复裸链重复显示",
+      "v1.5.2": "Bark 通知新增 subtitle 行（剧集显示季集信息，电影显示类型），图标改为影片海报（无海报时 fallback 到项目 logo）",
+      "v1.5.1": "优化自定义模板区排版与变量说明，模板字段默认预置并更易读",
+      "v1.5.0": "新增自定义推送模板（测试中）：支持 Telegram/企业微信/Bark 三渠道变量模板",
+      "v1.4.3": "统一插件与包元数据图标地址为仓库 logo.png",
+      "v1.4.2": "优化配置界面布局，开关与下拉框等宽对齐，消除空白区域",
+      "v1.4.1": "优化内置通知配置表单，开启内置开关时隐藏手动凭据字段，消息类型设置",
+      "v1.4.0": "支持从 MP 内置通知配置读取 Telegram/企业微信，可选择已配置的渠道",
+      "v1.3.4": "Emby 图片兑底、TMDB 元数据诊断日志",
+      "v1.3.3": "Bark 通知添加剧集缩略图和分组分类",
+      "v1.3.2": "修复 TG InlineKeyboard 不支持自定义协议 URL，跳过无季集信息的 Series/Season 级事件",
+      "v1.3.1": "修复 TG 发送失败无错误信息问题，统一缓存日志为中文格式",
+      "v1.3.0": "TMDB 按名称搜索兜底、Emby 服务器名称显示、TG InlineKeyboard 按钮、剧集格式统一",
+      "v1.2.1": "优化配置界面 UI，统一剧集显示格式为中文",
+      "v1.2.0": "移除 MP 内置 Webhook 监听和 settings 兜底，仅保留插件独立 API 端点",
+      "v1.1.1": "修复 API 端点 request 参数类型导致 422 错误",
+      "v1.1.0": "新增独立 API 端点，支持 Emby 以 application/json 格式发送 Webhook",
+      "v1.0.1": "修复 int() 空值崩溃、同步版本号",
+      "v1.0.0": "重构：改为监听 Emby/Jellyfin Webhook 入库事件，不再依赖 MP 转移完成事件",
+      "v0.0.9": "修复 settings 属性访问用 getattr 兜底，兼容不同 MP 版本",
+      "v0.0.8": "修复 except 块语法错误导致插件加载失败",
+      "v0.0.7": "修复入库事件处理崩溃：tmdb_id 未定义、mediainfo 属性访问异常",
+      "v0.0.6": "详情页改为最近 5 条推送媒体卡片，含海报、类型、评分、推送渠道",
+      "v0.0.5": "新增插件详情页推送日志",
+      "v0.0.4": "优先读取 MP 内置 Telegram / 企业微信 / 代理配置",
+      "v0.0.1": "初始版本"
+    },
+    "v3": false
   }
 }

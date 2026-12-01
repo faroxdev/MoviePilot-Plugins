@@ -1,4 +1,12 @@
-# 下载器115秒传
+# MoviePilot 插件
+
+## AWEmbyPush
+
+监听 Emby、novaemby 和 Jellyfin 的入库通知。此版本由 faroxdev 维护剧集 TMDB ID 解析，支持查询父剧、从剧目录读取 ID 和按剧名搜索。
+
+原作者为 AWdress。本仓库基于其 MoviePilot 插件 1.5.5 修改。[原始项目](https://github.com/AWdress/AWEmbyPush) · [MoviePilot 移植来源](https://github.com/AWdress/MoviePilot-Plugins/tree/e8974ac/plugins/awembypush)
+
+## 下载器115秒传
 
 MoviePilot 插件：监控下载器任务，使用 fake115uploader 的 `-f` 模式尝试 115 秒传。
 只有整个任务全部秒传成功，才通过 MoviePilot 删除种子和数据；失败时保留任务和文件。
