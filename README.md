@@ -17,8 +17,8 @@ MoviePilot 插件：监控下载器任务，使用 fake115uploader 的 `-f` 模�
 
 `https://github.com/faroxdev/MoviePilot-Plugins`
 
-从插件市场安装“下载器115秒传”。MP V2 使用 `1.3.2`；MP V3（`>=3.0.10`）
-使用 SDK 专用实现 `2.0.1`，不会回退安装 V2 版本。Release ZIP 内置 Linux amd64/arm64 秒传程序，通常
+从插件市场安装“下载器115秒传”。MP V2 使用 `1.3.3`；MP V3（`>=3.0.10`）
+使用 SDK 专用实现 `2.0.2`，不会回退安装 V2 版本。Release ZIP 内置 Linux amd64/arm64 秒传程序，通常
 无需填写程序路径，也无需在容器中安装 Go。
 
 需要本地 ZIP 安装时，下载 Release 中的 `downloader115fastupload_v版本.zip`，

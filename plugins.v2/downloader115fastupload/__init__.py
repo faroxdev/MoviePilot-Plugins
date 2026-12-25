@@ -37,7 +37,7 @@ class Downloader115FastUpload(_PluginBase):
     plugin_name = "下载器115秒传"
     plugin_desc = "监控下载器任务；115 秒传成功后删除种子和文件，失败则保留。"
     plugin_icon = "https://raw.githubusercontent.com/jxxghp/MoviePilot-Plugins/main/icons/cloud.png"
-    plugin_version = "1.3.2"
+    plugin_version = "1.3.3"
     plugin_author = "faroxdev"
     author_url = "https://github.com/faroxdev"
     plugin_config_prefix = "downloader115fastupload_"
@@ -539,8 +539,7 @@ class Downloader115FastUpload(_PluginBase):
             selected[str(source)] = size
         if not selected:
             raise ValueError("未获取到 qB 已选文件")
-        if torrent.get("selected_size") is not None and sum(selected.values()) != torrent["selected_size"]:
-            raise ValueError("qB 已选文件总大小发生变化")
+        # 拆包时任务汇总大小可能包含跨文件分片，以实时逐文件清单和删除前复查为准。
         return selected
 
     def _upload_selection(self, root: Path, title: str, selected: dict):

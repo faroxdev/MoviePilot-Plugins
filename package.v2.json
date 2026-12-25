@@ -4,11 +4,12 @@
     "release": true,
     "description": "监控 MoviePilot 下载器任务，使用 fake115uploader 尝试 115 秒传；成功后删除种子和文件，失败则保留。",
     "labels": "下载器,qBittorrent,Transmission,115,秒传",
-    "version": "1.3.2",
+    "version": "1.3.3",
     "icon": "https://raw.githubusercontent.com/jxxghp/MoviePilot-Plugins/main/icons/cloud.png",
     "author": "faroxdev",
     "level": 1,
     "history": {
+      "v1.3.3": "修复 qB 拆包时任务汇总大小与已选文件大小不一致导致重试被拦截的问题。",
       "v1.3.2": "修复 qB 拆包下载时误传未选文件导致无法删除的问题，重试和删除前核验文件清单。",
       "v1.3.1": "新增内置秒传程序的标准本地仓库安装包，通过 MP 原生插件安装流程管理加载与备份；补充 V3 安装说明。",
       "v1.3.0": "保存 fake115uploader 的逐文件结果和目标 CID，自动重试时只处理失败文件，避免重复秒传已成功文件。",

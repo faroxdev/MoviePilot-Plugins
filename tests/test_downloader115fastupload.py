@@ -87,6 +87,12 @@ class SelectionTests(unittest.TestCase):
     def process(self):
         self.p._process_torrent(self.chain, self.torrent, "k", self.qb)
 
+    def test_aggregate_size_differs_from_selected_files(self):
+        self.torrent["selected_size"] = 16384
+        self.process()
+        self.chain.remove_torrents.assert_called_once()
+        self.assertEqual(self.qb.get_files.call_count, 2)
+
     def test_old_failure(self):
         self.process()
         self.chain.remove_torrents.assert_called_once_with(
