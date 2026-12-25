@@ -38,7 +38,7 @@ class Downloader115FastUpload(_PluginBase):
     plugin_name = "下载器115秒传"
     plugin_desc = "监控下载器任务；115 秒传成功后删除种子和文件，失败则保留。"
     plugin_icon = "https://raw.githubusercontent.com/jxxghp/MoviePilot-Plugins/main/icons/cloud.png"
-    plugin_version = "2.0.0"
+    plugin_version = "2.0.1"
     plugin_author = "faroxdev"
     author_url = "https://github.com/faroxdev"
     plugin_config_prefix = "downloader115fastupload_"
@@ -409,6 +409,7 @@ class Downloader115FastUpload(_PluginBase):
                 logger.error(f"下载器115秒传：{message}")
                 return {"success": False, "message": message}
 
+            qb = service.instance if str(service.type).lower() == "qbittorrent" else None
             chain = DownloadChain()
             torrents = chain.list_torrents(
                 status=TorrentQueryStatus.ALL,
@@ -487,8 +488,8 @@ class Downloader115FastUpload(_PluginBase):
                         logger.info(
                             f"下载器115秒传：失败任务到达重试时间：{torrent.get('name')}"
                         )
-                elif status == "delete_failed":
-                    self._delete_after_upload(chain, torrent, key)
+                elif status in {"uploaded", "delete_failed"}:
+                    self._delete_after_upload(chain, torrent, key, qb)
                     processed += 1
                     continue
 
@@ -496,7 +497,7 @@ class Downloader115FastUpload(_PluginBase):
                     continue
                 if now - float(task.get("completed_at", now)) < self._settle_seconds:
                     continue
-                self._process_torrent(chain, torrent, key)
+                self._process_torrent(chain, torrent, key, qb)
                 processed += 1
 
             # 已从下载器删除的成功任务无需永久占用状态空间。
@@ -521,7 +522,55 @@ class Downloader115FastUpload(_PluginBase):
             with self._lock:
                 self._scan_running = False
 
-    def _process_torrent(self, chain: DownloadChain, torrent: dict, key: str):
+    @classmethod
+    def _qb_selection(cls, qb, torrent: dict) -> dict:
+        """返回已完成的选中文件及大小。无法确认时禁止上传或删除。"""
+        root = cls._local_content_path(torrent)
+        base = Path(torrent.get("save_path") or root.parent)
+        files = qb.get_files(torrent["hash"])
+        selected = {}
+        for item in files or []:
+            if item["priority"] == 0:
+                continue
+            name = Path(item["name"])
+            size = int(item["size"])
+            if (item["priority"] < 0 or size < 0 or (size and item["progress"] != 1)
+                    or name.is_absolute() or ".." in name.parts or name.name.lower().endswith(".!qb")):
+                raise ValueError(f"无法确认已选文件完成：{name}")
+            source = base / name
+            if (not source.is_absolute() or not source.resolve().is_relative_to(root.resolve())
+                    or not source.is_file() or source.stat().st_size != size
+                    or str(source) in selected):
+                raise ValueError(f"选中文件路径或大小不匹配：{source}")
+            selected[str(source)] = size
+        if not selected:
+            raise ValueError("未获取到 qB 已选文件")
+        if torrent.get("selected_size") is not None and sum(selected.values()) != torrent["selected_size"]:
+            raise ValueError("qB 已选文件总大小发生变化")
+        return selected
+
+    def _upload_selection(self, root: Path, title: str, selected: dict):
+        # 保留原目录层级，避免递归扫描未勾选的分片文件或同目录其他任务。
+        with tempfile.TemporaryDirectory(prefix="mp-115-qb-") as tmp:
+            target = Path(tmp) / root.name
+            sources = {}
+            for source in selected:
+                link = target / Path(source).relative_to(root)
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(source)
+                sources[str(link)] = source
+            ok, output, result = self._run_upload_attempt(target, title)
+            success = set((result or {}).get("success") or [])
+            failed = self._result_failed_files(result)
+            # 临时链接会被清理，重试记录必须使用实际路径。结果不完整时重新核验全部。
+            missing = sources.keys() - success
+            if missing != {item["path"] for item in failed}:
+                return False, "秒传结果未覆盖全部选中文件", None
+            for item in failed:
+                item["path"] = sources[item["path"]]
+            return ok and not failed, output, {"failed": failed}
+
+    def _process_torrent(self, chain: DownloadChain, torrent: dict, key: str, qb=None):
         torrent_hash = str(torrent.get("hash") or "")
         title = str(torrent.get("name") or torrent_hash)
         path = self._local_content_path(torrent)
@@ -533,7 +582,21 @@ class Downloader115FastUpload(_PluginBase):
             )
             return
 
-        failed_files = self._tasks.get(key, {}).get("failed_files") or []
+        task = self._tasks.get(key, {})
+        failed_files = task.get("failed_files") or []
+        selected = None
+        if qb is not None:
+            try:
+                selected = self._qb_selection(qb, torrent)
+            except Exception as err:
+                self._record_failure(key, torrent, "文件核验失败", str(err))
+                return
+            # 旧版失败清单可能只包含未勾选文件，不能据此推断选中文件全部成功。
+            if task.get("selected") != selected or any(
+                not isinstance(item, dict) or item.get("path") not in selected
+                for item in failed_files
+            ):
+                failed_files = []
         if failed_files:
             remaining = []
             outputs = []
@@ -555,18 +618,25 @@ class Downloader115FastUpload(_PluginBase):
                     remaining.extend(failed_files[index:])
                     outputs.append(str(err))
                     break
-                if not ok:
+                if selected is not None:
+                    if not ok or str(retry_path) not in ((result or {}).get("success") or []):
+                        remaining.append(item)
+                        outputs.append(self._last_output(output))
+                elif not ok:
                     remaining.extend(self._result_failed_files(result) or [item])
                     outputs.append(self._last_output(output))
             if remaining:
                 summary = " | ".join(filter(None, outputs)) or "部分文件仍无法秒传"
                 self._record_failure(
-                    key, torrent, "秒传失败", summary, failed_files=remaining
+                    key, torrent, "秒传失败", summary, failed_files=remaining, selected=selected
                 )
                 return
         else:
             try:
-                ok, output, result = self._run_upload_attempt(path, title)
+                if selected is not None:
+                    ok, output, result = self._upload_selection(path, title, selected)
+                else:
+                    ok, output, result = self._run_upload_attempt(path, title)
             except Exception as err:
                 self._record_failure(key, torrent, "程序不可用", str(err))
                 return
@@ -577,23 +647,31 @@ class Downloader115FastUpload(_PluginBase):
                     torrent,
                     "秒传失败",
                     summary,
-                    failed_files=self._result_failed_files(result),
+                    failed_files=self._result_failed_files(result), selected=selected,
                 )
                 return
 
         self._tasks[key] = {
             "status": "uploaded",
+            "selected": selected,
             "title": title,
             "path": str(path),
             "updated_at": time.time(),
         }
         self._save_state()
         logger.info(f"下载器115秒传：整个任务秒传成功，准备删除下载任务及文件：{title}")
-        self._delete_after_upload(chain, torrent, key)
+        self._delete_after_upload(chain, torrent, key, qb)
 
-    def _delete_after_upload(self, chain: DownloadChain, torrent: dict, key: str):
+    def _delete_after_upload(self, chain: DownloadChain, torrent: dict, key: str, qb=None):
         torrent_hash = str(torrent.get("hash") or "")
         title = str(torrent.get("name") or torrent_hash)
+        if qb is not None:
+            try:
+                if self._qb_selection(qb, torrent) != self._tasks[key].get("selected"):
+                    raise ValueError("文件选择已变化或缺少原始清单，需要重新秒传")
+            except Exception as err:
+                self._record_failure(key, torrent, "删除前核验失败", str(err))
+                return
         try:
             deleted = chain.remove_torrents(
                 hashs=[torrent_hash],
@@ -872,6 +950,7 @@ class Downloader115FastUpload(_PluginBase):
         status: str,
         message: str,
         failed_files: Optional[List[dict]] = None,
+        selected: Optional[dict] = None,
     ):
         task = {
             "status": "upload_failed",
@@ -883,6 +962,7 @@ class Downloader115FastUpload(_PluginBase):
         }
         if failed_files:
             task["failed_files"] = failed_files
+            task["selected"] = selected
             message = f"{len(failed_files)} 个文件待重试：{message}"
             task["message"] = message
         # ponytail: 无结果文件时只能重试整个种子；若上游提供原子结果流再细化。
